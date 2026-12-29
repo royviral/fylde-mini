@@ -19,7 +19,49 @@ export function nextDispatchDate(
   approvedAt: Date,
   closures: string[] = [],
 ): string {
-  void approvedAt;
-  void closures;
-  throw new Error("Not implemented");
+  const uk = ukDateAndHour(approvedAt);
+  const closed = new Set(closures);
+
+  // Before midday, today is the first day to try. From 12:00, it is tomorrow.
+  let date = uk.hour < CUTOFF_HOUR ? uk.date : nextDay(uk.date);
+  while (isWeekend(date) || closed.has(date)) {
+    date = nextDay(date);
+  }
+  return date;
+}
+
+/** Approvals at or after this UK hour miss the same-day dispatch. */
+const CUTOFF_HOUR = 12;
+
+const ukFormat = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  hourCycle: "h23",
+});
+
+/** The calendar date and hour on a UK clock, with GMT/BST handled by Intl. */
+function ukDateAndHour(instant: Date): { date: string; hour: number } {
+  const parts = Object.fromEntries(
+    ukFormat.formatToParts(instant).map((p) => [p.type, p.value]),
+  );
+  return {
+    date: `${parts.year}-${parts.month}-${parts.day}`,
+    hour: Number(parts.hour),
+  };
+}
+
+// From here a date is only a calendar date. Reading it as midnight UTC is safe
+// because UTC has no clock changes, so every day is exactly 24 hours.
+function nextDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+function isWeekend(date: string): boolean {
+  const day = new Date(`${date}T00:00:00Z`).getUTCDay();
+  return day === 0 || day === 6;
 }
