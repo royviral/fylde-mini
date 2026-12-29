@@ -45,7 +45,7 @@ const createOrderSchema = z.object({
     .array(
       z.object({
         productId: z.number(),
-        quantity: z.number(),
+        quantity: z.number().int().positive(), // Bug 7 - Need quantity in positive numbers only.
       }),
     )
     .min(1),
@@ -90,8 +90,9 @@ app.post("/orders", async (c) => {
 
 // View one order
 app.get("/orders/:id", (c) => {
+  const userId = c.req.header("x-user-id");
   const id = Number(c.req.param("id"));
-  const order = db.orders.find((o) => o.id === id);
+  const order = db.orders.find((o) => o.id === id && o.userId === userId); //Bug 5 : We need to check that the order belongs to the logged-in user.
   if (!order) return c.json({ error: "Not found" }, 404);
   return c.json({ data: order });
 });
@@ -115,12 +116,12 @@ app.post("/webhooks/payment", async (c) => {
   const order = db.orders.find((o) => o.id === parsed.data.orderId);
   if (!order) return c.json({ error: "Not found" }, 404);
 
-  if (parsed.data.status === "paid") {
-    order.status = "paid";
+  if (parsed.data.status === "paid" && order.status === "pending") {
+    const isFirstPaidOrder = !db.orders.some((o) => o.userId === order.userId && o.paymentId !== null); //Bug 6 : trying to achive idempotency by checking if the user has any other paid orders.
     order.paymentId = parsed.data.paymentId;
 
     const customer = db.users.find((u) => u.id === order.userId);
-    if (customer?.referredBy) {
+    if (isFirstPaidOrder && customer?.referredBy) {
       const referrer = db.users.find((u) => u.id === customer.referredBy);
       if (referrer) {
         referrer.credit = (Number(referrer.credit) + REFERRAL_REWARD).toFixed(2);
