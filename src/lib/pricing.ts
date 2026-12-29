@@ -15,11 +15,9 @@ export function lastSinglePenDispatch(
   const singlePenIds = new Set(
     products.filter((p) => p.singlePen).map((p) => p.id),
   );
-  const match = orders.find(
-    (o) =>
-      o.dispatchedAt !== null &&
-      o.lines.some((l) => singlePenIds.has(l.productId)),
-  );
+  const match = orders.filter((o) => o.status === "dispatched")
+    .filter((o) => o.lines.some((l) => singlePenIds.has(l.productId)))
+    .sort((a, b) => b.dispatchedAt!.getTime() - a.dispatchedAt!.getTime())[0]; //Bug 4 : We need to use the non-null assertion operator (!) here because we know that dispatchedAt is not null for dispatched orders.    
   return match?.dispatchedAt ?? null;
 }
 
@@ -33,10 +31,7 @@ export function isPriceLockActive(
   now: Date,
 ): boolean {
   if (!lastDispatch) return false;
-  const daysSince = Math.floor(
-    (now.getTime() - lastDispatch.getTime()) / DAY_MS,
-  );
-  return daysSince <= PRICE_LOCK_DAYS;
+  return now.getTime() - lastDispatch.getTime() < PRICE_LOCK_DAYS * DAY_MS; //Bug 3 : We need to use the less-than operator (<) here because the lock expires exactly at 25 days, not after it. 
 }
 
 /** The price a customer pays for one unit of `product` right now. */
@@ -71,9 +66,9 @@ export function computeTotals(
     if (!product) throw new Error(`Unknown product ${line.productId}`);
     const lineTotal = Number(line.unitPrice) * line.quantity;
     subtotal += lineTotal;
-    vat += (lineTotal * product.vatRate) / 100;
+    vat += (lineTotal * product.vatRate) / (100 + product.vatRate); // Bug 2 : VAT is included in the price, so we need to calculate it as a fraction of the line total, not as a percentage of it.
   }
-  const total = subtotal + delivery;
+  const total = subtotal + Number(delivery); // Bug 1 : delivery is already a string, so we need to convert it to a number before adding it to subtotal.
   return {
     subtotal: subtotal.toFixed(2),
     vat: vat.toFixed(2),
