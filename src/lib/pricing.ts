@@ -73,6 +73,6 @@ export function computeTotals(
     subtotal: subtotal.toFixed(2),
     vat: vat.toFixed(2),
     delivery,
-    total: String(total),
+    total: total.toFixed(2),
   };
 }

@@ -118,6 +118,7 @@ app.post("/webhooks/payment", async (c) => {
 
   if (parsed.data.status === "paid" && order.status === "pending") {
     const isFirstPaidOrder = !db.orders.some((o) => o.userId === order.userId && o.paymentId !== null); //Bug 6 : trying to achive idempotency by checking if the user has any other paid orders.
+    order.status = "paid";
     order.paymentId = parsed.data.paymentId;
 
     const customer = db.users.find((u) => u.id === order.userId);
