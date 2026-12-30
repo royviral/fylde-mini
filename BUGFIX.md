@@ -1,7 +1,5 @@
 # Bug fixes (Part 1)
 
-One commit per bug. Each new test was run before the fix to confirm it failed.
-
 ## 1. Order total was wrong
 
 - *File:* src/lib/pricing.ts, computeTotals
